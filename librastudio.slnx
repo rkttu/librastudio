@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LibraStudio/LibraStudio.csproj" />
+    <Project Path="src/LibraStudio.Shell/LibraStudio.Shell.csproj" />
+    <Project Path="src/LibraStudio.Common/LibraStudio.Common.csproj" />
+    <Project Path="src/LibraStudio.Editor/LibraStudio.Editor.csproj" />
+  </Folder>
+</Solution>
