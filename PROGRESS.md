@@ -2,7 +2,7 @@
 
 > Auto-generated from [WORKPLAN.md](WORKPLAN.md) — Check off tasks as they are completed.
 >
-> **Last Updated:** 2026-02-18
+> **Last Updated:** 2026-07-05
 
 ---
 
@@ -13,15 +13,15 @@
 | Phase 0 | Foundation | 🟡 3 / 7 |
 | Phase 1 | Code Editor Core | 🔲 0 / 12 |
 | Phase 2 | Syntax Highlighting & Language Support | 🔲 0 / 12 |
-| Phase 3 | File Explorer & Project System | 🔲 0 / 10 |
+| Phase 3 | File Explorer & Project System | 🟡 3 / 10 |
 | Phase 4 | Integrated Terminal | 🔲 0 / 6 |
 | Phase 5 | Debugging | 🔲 0 / 8 |
 | Phase 6 | Git & Source Control | 🔲 0 / 7 |
 | Phase 7 | NuGet & Package Management | 🔲 0 / 4 |
-| Phase 8 | Panel System & UX Polish | 🔲 0 / 8 |
+| Phase 8 | Panel System & UX Polish | 🟡 1 / 8 |
 | Phase 9 | Extension System | 🔲 0 / 7 |
 | Phase 10 | Packaging & Distribution | 🔲 0 / 6 |
-| **Total** | | **3 / 87** |
+| **Total** | | **7 / 87** |
 
 ---
 
@@ -32,7 +32,7 @@
 | M1 — Shell | Week 4 | � In Progress |
 | M2 — Editor | Week 12 | 🔲 Not Started |
 | M3 — Intelligence | Week 18 | 🔲 Not Started |
-| M4 — Projects | Week 24 | 🔲 Not Started |
+| M4 — Projects | Week 24 | 🟡 In Progress |
 | M5 — Terminal | Week 28 | 🔲 Not Started |
 | M6 — Debugging | Week 34 | 🔲 Not Started |
 | M7 — Git | Week 38 | 🔲 Not Started |
@@ -104,11 +104,11 @@
 
 **Objective:** Build file navigation, solution/project model, and build integration.
 
-- [ ] **3.1** File explorer tree — TreeView-based sidebar with file system integration
+- [x] **3.1** File explorer tree — `TreeView`-based Solution Explorer with file-system integration (`SolutionExplorerView`)
 - [ ] **3.2** File icons — Map file extensions to icon glyphs or small bitmaps
 - [ ] **3.3** File operations — New, rename, delete, move files via context menu
-- [ ] **3.4** Solution model — Parse `.sln`/`.slnx`/`.csproj` files
-- [ ] **3.5** Project tree — Solution Explorer with project hierarchy
+- [x] **3.4** Solution model — Parse `.slnx`/`.csproj` files (`LibraStudio.Project`: `SolutionLoader`, `ProjectLoader`; console vs class-library detection)
+- [x] **3.5** Project tree — Solution Explorer with solution → project → folder → file hierarchy; click a file to open it in the editor
 - [ ] **3.6** Build integration — Invoke `dotnet build` / `dotnet run`, capture output
 - [ ] **3.7** Error list — Parse MSBuild output, show errors in panel
 - [ ] **3.8** Output panel — Build output, log output
@@ -185,8 +185,8 @@
 **Objective:** Implement dockable/splittable panels and refine the UX.
 
 - [ ] **8.1** Split editor — Vertical/horizontal editor splits
-- [ ] **8.2** Docking system — Dock side panels (explorer, output, terminal) to edges
-- [ ] **8.3** Panel resize — Draggable splitters between panels
+- [ ] **8.2** Docking system — Dock side panels (explorer, output, terminal) to edges *(current: resizable `SplitPanel` regions; see note on MewDock below)*
+- [x] **8.3** Panel resize — Draggable splitters between panels (`SplitPanel`: explorer ↔ editor, editor ↔ output)
 - [ ] **8.4** Minimap — Editor minimap (scaled-down document preview)
 - [ ] **8.5** Breadcrumbs — File path / symbol breadcrumb bar
 - [ ] **8.6** Notifications — Toast notification system
@@ -253,6 +253,9 @@
 | 2026-02-08 | Created LibraStudio.Common, LibraStudio.Editor projects. Built minimal tabbed text editor with MultiLineTextBox — file New/Open/Save/SaveAs/Close via menu & keyboard shortcuts (Ctrl+N/O/S/W, Ctrl+Shift+S). Dirty state tracking with tab header indicator. Status bar with file info. |
 | 2026-02-18 | Completed Phase 0.4 application shell layout in `LibraStudio.Shell`: top menu, bottom status bar, left sidebar placeholder, and center editor tab area. Verified with `dotnet build src/LibraStudio.Shell/LibraStudio.Shell.csproj` and `dotnet build src/LibraStudio/LibraStudio.csproj`. |
 | 2026-02-18 | Reinforced multi-tab management on top of 0.4: stable untitled tab naming, duplicate-open prevention via normalized path tracking, `Save All`, `Close Others`, `Close All`, and safe exit flow with unsaved-change prompts. Added menu/shortcut integration and re-verified builds for Shell and app projects. |
+| 2026-07-05 | **Upgraded Aprillz.MewUI 0.10.6 → 0.18.1** (metapackage). Migrated breaking API changes: (1) startup now explicitly registers a platform host + graphics backend — `Win32Platform.Register()` + `Direct2DBackend.Register()` on Windows, `X11Platform`/`MewVGX11Backend` on Linux — replacing the removed `Application.DefaultGraphicsBackend`/`GraphicsBackend` enum; (2) `MessageBox.Show(...)` → themed managed `MessageBox.AskYesNoCancel(...)`/`Notify(...)` (owner is now a `Window`, not `IntPtr`); (3) `ContextMenu` rebuilt from a `Menu` model. `EditorManager` now takes a `Window` (derives `.Handle` for file dialogs). Verified: full solution builds 0 warnings/0 errors **and** app launches cleanly (window opens, no startup exception). Updated WORKPLAN §2/§3/§6/§8/§12 for the new controls (`ToggleButton`, `NumericUpDown`, `ColorPicker`, `DatePicker`, `Calendar`, `Expander`, `SplitPanel`, …), platform/backend registration model, and MewUI extensions (`MewDock`, `Svg`, `MewCharts`, `Skia`, `WebView2`). |
+| 2026-07-05 | **Solution/project loading + Solution Explorer + docking layout (Phase 3.1/3.4/3.5, 8.3).** New **`LibraStudio.Project`** project: `SolutionLoader` parses `.slnx`, `ProjectLoader` parses `.csproj` (infers **Console** from `OutputType` Exe/WinExe vs **Class Library** otherwise, reads TFM, enumerates `.cs` files excl. bin/obj); `ExplorerTreeBuilder` builds a solution→project→folder→file tree. Shell: **`SolutionExplorerView`** (`TreeView`, auto-expands solution + projects, click a file to open), **`OutputView`** (append-only log). MainWindow rebuilt as a Visual-Studio-style layout — Solution Explorer (left) / editor document well (centre) / Output (bottom) — using resizable `SplitPanel` splitters. Added **File → Open Solution/Project…** (Ctrl+Shift+O) and a startup CLI arg (`LibraStudio.exe path.slnx`). Verified **end-to-end via the running GUI**: loaded this repo's `librastudio.slnx` (5 projects, correct Console/Class-Library kinds shown), expanded a project, clicked `FileUtils.cs` → it opened in a new editor tab with real content. Full solution builds 0 warnings/0 errors. |
+| 2026-07-05 | **Note — MewDock (`Aprillz.MewUI.MewDock`) evaluated and set aside for now.** Its `DockingManager` docks panes correctly, but in 0.18.1 tool-pane content hosting did not render composite/virtualized controls (a `TreeView` or `StackPanel` of rows showed empty, and mouse-over raised "visual is not connected to a window"); only simple leaf content (a `TextBlock`) rendered. The same `TreeView` renders fine in a normal window/`SplitPanel` visual tree. Both `AddToolPane` and the `ContentFactory`+`LoadLayout` paths (as in the MewDock sample) were tried. Using `SplitPanel`-based resizable docking for now; revisit MewDock on a later MewUI release for true dockable/floating tool windows (Phase 8.2). |
 
 ---
 

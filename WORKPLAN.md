@@ -13,7 +13,7 @@ LibraStudio aims to be a **lightweight, cross-platform, native .NET IDE** that i
 | Goal | Description |
 | ------ | ------------- |
 | **Native Performance** | NativeAOT-compiled, sub-second startup, low memory footprint |
-| **Cross-Platform** | Windows (Win32 + Direct2D/GDI/OpenGL), Linux (X11 + OpenGL), macOS (planned) |
+| **Cross-Platform** | Windows (Win32 + Direct2D/GDI/MewVG), Linux (X11 + MewVG/OpenGL), macOS (Metal via MewVG) |
 | **Self-Contained** | Single executable distribution with no runtime dependency |
 | **Extensible** | Plugin/extension model for language services, themes, and tool windows |
 | **Modern Editing** | Syntax highlighting, code completion, diagnostics, multi-caret editing |
@@ -25,9 +25,9 @@ LibraStudio aims to be a **lightweight, cross-platform, native .NET IDE** that i
 
 | Layer | Technology |
 | ------- | ----------- |
-| UI Framework | [Aprillz.MewUI](https://github.com/aprillz/MewUI) v0.9+ (NuGet: `Aprillz.MewUI`) |
+| UI Framework | [Aprillz.MewUI](https://github.com/aprillz/MewUI) **v0.18+** (NuGet: `Aprillz.MewUI` all-in-one metapackage; publish-time backend selection via `-p:MewUIBackend=`) |
 | Language | C# 13 / .NET 10 |
-| Graphics | Direct2D (Windows), OpenGL (Linux/macOS), GDI (fallback) |
+| Graphics | Direct2D (Windows), MewVG/OpenGL (Windows/Linux), MewVG/Metal (macOS), GDI (fallback) |
 | Text Engine | Custom text buffer + MewUI `MultiLineTextBox` / custom `TextEditor` control |
 | Language Server | LSP (Language Server Protocol) client |
 | Debug Adapter | DAP (Debug Adapter Protocol) client |
@@ -41,62 +41,101 @@ LibraStudio aims to be a **lightweight, cross-platform, native .NET IDE** that i
 
 ## 3. MewUI Framework — Current Capabilities
 
-Understanding the framework's current state is essential for planning.
+Understanding the framework's current state is essential for planning. The
+project currently targets **Aprillz.MewUI 0.18.1** (upgraded from 0.10.6). The
+snapshot below reflects the 0.18.x API surface.
 
 ### 3.1 Available Controls
 
 | Category | Controls |
 | ---------- | ---------- |
-| Basic | `Button`, `Label`, `Image` |
-| Text Input | `TextBox` (single-line), `MultiLineTextBox` (multi-line with scrollbars) |
+| Basic | `Button`, `ToggleButton`, `Label`, `TextBlock`, `Image` |
+| Text Input | `TextBox` (single-line), `MultiLineTextBox` (multi-line with scrollbars), `PasswordBox` |
 | Selection | `CheckBox`, `RadioButton`, `ToggleSwitch`, `ComboBox`, `ListBox` |
+| Numeric / Pickers | `Slider`, `NumericUpDown`, `ColorPicker`, `DatePicker`, `Calendar` |
 | Data | `TreeView`, `GridView` |
-| Range | `Slider`, `ProgressBar` |
-| Container | `TabControl`, `GroupBox`, `ScrollViewer`, `Border` |
-| Menu | `MenuBar`, `ContextMenu`, `ToolTip` |
+| Range / Progress | `ProgressBar`, `ProgressRing` |
+| Container | `TabControl`, `GroupBox`, `Expander`, `ScrollViewer`, `Border` |
+| Menu / Popup | `MenuBar`, `ContextMenu`, `ToolTip` |
 | Top-Level | `Window`, `DispatcherTimer` |
+
+> **New since 0.10.6:** `ToggleButton`, `TextBlock`, `PasswordBox`,
+> `NumericUpDown`, `ColorPicker`, `DatePicker`, `Calendar`, `ProgressRing`,
+> `Expander`, and the `SplitPanel` layout panel.
 
 ### 3.2 Layout Panels
 
-`Grid`, `StackPanel`, `DockPanel`, `UniformGrid`, `WrapPanel`, `Canvas`
+`Grid`, `StackPanel`, `DockPanel`, `UniformGrid`, `WrapPanel`, `Canvas`, `SplitPanel` (draggable splitter)
 
 ### 3.3 Platform Hosts
 
-| Platform | Host | Status |
-| ---------- | ------ | -------- |
-| Windows | `Win32PlatformHost` | ✅ Stable |
-| Linux | `X11PlatformHost` | 🧪 Experimental |
-| macOS | — | 🔲 Planned |
+| Platform | Host | Registration | Status |
+| ---------- | ------ | ------------ | -------- |
+| Windows | `Win32PlatformHost` | `Win32Platform.Register()` | ✅ Implemented |
+| Linux | `X11PlatformHost` | `X11Platform.Register()` | ✅ Implemented |
+| macOS | `MacOSPlatformHost` (Metal) | `MacOSPlatform.Register()` | ✅ Implemented |
+| Linux (Wayland) | — | — | 🔲 Planned |
+
+> **Registration model changed in 0.18.x.** The old `Application.DefaultGraphicsBackend`
+> enum is gone. The app must now explicitly register **one platform host** and
+> **one graphics backend** at startup (see `src/LibraStudio/Program.cs`).
 
 ### 3.4 Graphics Backends
 
-| Backend | Platforms | Status |
-| --------- | ----------- | -------- |
-| Direct2D | Windows | ✅ Stable |
-| GDI | Windows | ✅ Stable |
-| OpenGL | Windows, Linux | ✅ Working |
+Backends are now separate NuGet packages, pulled in transitively by the
+`Aprillz.MewUI` metapackage and filtered at publish time via `-p:MewUIBackend=`.
 
-### 3.5 Key Framework Features
+| Backend | Platform | NuGet Package | Registration |
+| --------- | ---------- | --------------- | -------------- |
+| Direct2D (GPU) | Windows | `Aprillz.MewUI.Backend.Direct2D` | `Direct2DBackend.Register()` |
+| GDI | Windows | `Aprillz.MewUI.Backend.Gdi` | `GdiBackend.Register()` |
+| MewVG (OpenGL) | Windows | `Aprillz.MewUI.Backend.MewVG.Win32` | `MewVGWin32Backend.Register()` |
+| MewVG (OpenGL) | Linux | `Aprillz.MewUI.Backend.MewVG.X11` | `MewVGX11Backend.Register()` |
+| MewVG (Metal) | macOS | `Aprillz.MewUI.Backend.MewVG.MacOS` | `MewVGMacOSBackend.Register()` |
+
+*MewVG is a managed port of NanoVG (OpenGL on Windows/Linux, Metal on macOS).*
+
+### 3.5 MewUI Extensions (optional add-on packages)
+
+Several capabilities LibraStudio needs are now shipped as first-party MewUI
+extensions rather than requiring fully custom controls:
+
+| Extension | NuGet Package | Relevance to LibraStudio |
+| ----------- | --------------- | -------------------------- |
+| **MewDock** | `Aprillz.MewUI.MewDock` | Visual Studio–style docking (tool windows, tabs, splits) → **Phase 8 docking**. ⚠️ In 0.18.1 tool-pane content did not render composite/virtualized controls (e.g. `TreeView`); LibraStudio currently uses `SplitPanel`-based docking instead — revisit on a later release. |
+| SVG | `Aprillz.MewUI.Svg` | Pure-C# SVG rendering → file-type / tool icons |
+| Skia | `Aprillz.MewUI.Skia` | SkiaCanvas with GPU interop → custom rendering surfaces |
+| MewCharts | `Aprillz.MewUI.MewCharts` | Cartesian/Pie/Polar charts → diagnostics / profiling views |
+| WebView2 | `Aprillz.MewUI.WebView2.Win32` | Embedded WebView2 (Windows) → Markdown/doc preview, welcome page |
+
+### 3.6 Key Framework Features
 
 - Fluent C# markup (no XAML)
-- `ObservableValue<T>` reactive binding (AOT-safe)
-- Theme system (Light/Dark + accent colors)
+- `ObservableValue<T>` reactive, delegate-based binding (AOT-safe, no reflection)
+- Theme system (Light/Dark + accent colors) via `ThemeManager`; runtime theme/accent switching
+- Named styles / `StyleSheet` (app-level and per-subtree)
 - Measure/Arrange/Render layout pipeline
+- Animation clock synchronized with the render loop
 - DPI-aware rendering with pixel snapping
-- Clipboard, file dialogs, message boxes
-- Keyboard/mouse input handling
+- Clipboard, file dialogs, and **themed managed message boxes** (`MessageBox.AskYesNoCancel`, `Notify`, `Prompt`) plus `NativeMessageBox`
+- Keyboard/mouse input handling; `KeyGesture` shortcut model
 - Undo/redo in text controls
-- Context menu support
+- Context menu support (built from a `Menu` model)
+- Experimental hot reload
 
-### 3.6 Framework Gaps (Requires Custom Implementation)
+### 3.7 Framework Gaps (Still Requires Custom Implementation)
 
-- No syntax-highlighted text editor control
-- No tree-based file explorer control (TreeView exists but need file-system integration)
-- No docking/splitting panel system
-- No virtual scrolling for large documents
-- No rich text / styled text rendering in editor
-- No IME composition support details
-- No drag-and-drop between panels
+- No syntax-highlighted / styled-text code editor control
+- No file-system-aware tree (base `TreeView` exists, needs FS integration + icons)
+- No virtual scrolling for very large documents
+- No rich text / token-styled text rendering in the editor
+- No editor minimap
+- IME composition handling details unverified for an editor use case
+- No drag-and-drop of documents between dock regions (MewDock covers panel docking)
+
+> **Resolved since 0.10.6:** basic docking and split panels are now available
+> (`SplitPanel` + the `MewDock` extension), so a fully bespoke docking engine is
+> no longer required — see §6.
 
 ---
 
@@ -331,9 +370,9 @@ librastudio.slnx
 
 | # | Task | Details |
 | --- | ------ | --------- |
-| 8.1 | Split editor | Vertical/horizontal editor splits |
-| 8.2 | Docking system | Dock side panels (explorer, output, terminal) to edges |
-| 8.3 | Panel resize | Draggable splitters between panels |
+| 8.1 | Split editor | Vertical/horizontal editor splits (build on MewUI `SplitPanel`) |
+| 8.2 | Docking system | Dock side panels (explorer, output, terminal) to edges — *currently `SplitPanel`-based resizable regions;* revisit `Aprillz.MewUI.MewDock` (VS-style floating/tabbed docking) once its 0.18.1 tool-pane content-rendering issue is resolved |
+| 8.3 | Panel resize | Draggable splitters between panels (MewUI `SplitPanel`) |
 | 8.4 | Minimap | Editor minimap (scaled-down document preview) |
 | 8.5 | Breadcrumbs | File path / symbol breadcrumb bar |
 | 8.6 | Notifications | Toast notification system |
@@ -381,7 +420,9 @@ librastudio.slnx
 
 ## 6. Custom Controls Needed
 
-MewUI provides basic controls, but an IDE requires several custom controls built on top of `Control` / `FrameworkElement`:
+MewUI provides basic controls plus (as of 0.18.x) `SplitPanel` and the `MewDock`
+docking extension, but an IDE still requires several custom controls built on
+top of `Control` / `FrameworkElement`:
 
 | Custom Control | Base | Description |
 | ---------------- | ------ | ------------- |
@@ -390,13 +431,20 @@ MewUI provides basic controls, but an IDE requires several custom controls built
 | `EditorMinimap` | `Control` | Scaled document preview |
 | `TerminalView` | `Control` | Character grid terminal emulator |
 | `DiffViewer` | `Control` | Side-by-side or unified diff view |
-| `SplitPanel` | `Control` | Resizable panel splitter |
-| `DockPanel` (IDE) | `Control` | IDE-style docking container (distinct from MewUI `DockPanel`) |
 | `CompletionPopup` | `Control` | Auto-completion dropdown list |
 | `HoverTooltip` | `Control` | Rich hover tooltip with markdown rendering |
 | `FileTreeView` | `TreeView` | File-system-aware tree view with icons |
 | `BreadcrumbBar` | `Control` | Path/symbol breadcrumb navigation |
 | `CommandPalette` | `Control` | Fuzzy-search command palette overlay |
+
+### Now Provided by MewUI (no longer custom)
+
+| Need | Use Instead |
+| ------ | ------------- |
+| Resizable panel splitter | MewUI `SplitPanel` ✅ *(in use: Solution Explorer / editor / Output layout)* |
+| IDE docking container (tool windows, tabs, splits) | `SplitPanel` today; `Aprillz.MewUI.MewDock` once its 0.18.1 tool-pane content-rendering issue is resolved |
+| File-type / tool icons | `Aprillz.MewUI.Svg` extension |
+| Charts (diagnostics/profiling) | `Aprillz.MewUI.MewCharts` extension |
 
 ---
 
@@ -420,7 +468,10 @@ MewUI provides basic controls, but an IDE requires several custom controls built
 
 | Package | Purpose | AOT-Safe |
 | --------- | --------- | ---------- |
-| `Aprillz.MewUI` | UI framework | ✅ |
+| `Aprillz.MewUI` | UI framework (metapackage; v0.18.1) | ✅ |
+| `Aprillz.MewUI.MewDock` | VS-style docking for tool windows (Phase 8; deferred — see §3.5 note, using `SplitPanel` for now) | ✅ |
+| `Aprillz.MewUI.Svg` | SVG rendering for file/tool icons (Phase 3) | ✅ |
+| `Aprillz.MewUI.MewCharts` | Charts for diagnostics/profiling (optional) | ✅ |
 | `System.Text.Json` | JSON serialization (settings, LSP, DAP) | ✅ (source-gen) |
 | `System.IO.Pipelines` | Efficient stream processing for LSP/DAP | ✅ |
 | `Microsoft.Extensions.Logging.Abstractions` | Logging | ✅ |
@@ -484,8 +535,9 @@ To keep scope manageable, the following are **not** in scope for v1.0:
 
 | Risk | Impact | Likelihood | Mitigation |
 | ------ | -------- | ------------ | ------------ |
-| MewUI lacks needed control | High | Medium | Build custom controls; contribute upstream |
-| MewUI Linux/macOS immaturity | High | High | Prioritize Windows; test Linux early; contribute fixes |
+| MewUI lacks needed control | High | Medium | Build custom controls; leverage `MewDock`/`SplitPanel`/`Svg` extensions; contribute upstream |
+| MewUI is pre-1.0 (APIs may break) | Medium | High | Pin exact versions; isolate MewUI usage behind Shell/Editor abstractions; budget for migration each bump (cf. 0.10→0.18) |
+| MewUI Linux/macOS host maturity | High | Medium | All three hosts now implemented; prioritize Windows, test Linux/macOS early; contribute fixes |
 | NativeAOT breaks dependencies | Medium | Medium | Audit early; use CLI wrappers as fallback |
 | Performance with large files | High | Medium | Piece-table, virtual scroll, profiling from day 1 |
 | LSP/DAP protocol complexity | Medium | Low | Use existing .NET LSP libraries, test with OmniSharp |
