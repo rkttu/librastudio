@@ -18,7 +18,7 @@ public sealed class EditorManager
     private readonly TabControl _tabControl;
     private readonly ObservableValue<string> _statusText;
     private readonly ObservableValue<string> _cursorInfoText;
-    private readonly IntPtr _windowHandle;
+    private readonly Window _window;
 
     private EditorTab? _activeTab;
 
@@ -26,12 +26,12 @@ public sealed class EditorManager
         TabControl tabControl,
         ObservableValue<string> statusText,
         ObservableValue<string> cursorInfoText,
-        IntPtr windowHandle)
+        Window window)
     {
         _tabControl = tabControl;
         _statusText = statusText;
         _cursorInfoText = cursorInfoText;
-        _windowHandle = windowHandle;
+        _window = window;
 
         _tabControl.SelectionChanged += OnTabSelectionChanged;
     }
@@ -65,7 +65,7 @@ public sealed class EditorManager
         {
             Title = "Open File",
             Filter = FileUtils.GetAllFilesFilter(),
-            Owner = _windowHandle,
+            Owner = _window.Handle,
         });
 
         if (string.IsNullOrEmpty(path))
@@ -133,7 +133,7 @@ public sealed class EditorManager
             Title = "Save File As",
             Filter = FileUtils.GetAllFilesFilter(),
             OverwritePrompt = true,
-            Owner = _windowHandle,
+            Owner = _window.Handle,
         });
 
         if (string.IsNullOrEmpty(path))
@@ -211,16 +211,16 @@ public sealed class EditorManager
     {
         if (tab.IsDirty.Value)
         {
-            var result = MessageBox.Show(
-                _windowHandle,
+            // Yes = true, No = false, Cancel = null
+            var result = MessageBox.AskYesNoCancel(
                 $"Do you want to save changes to {tab.DisplayName}?",
-                "Save Changes",
-                MessageBoxButtons.YesNoCancel,
-                MessageBoxIcon.Question);
+                PromptIconKind.Question,
+                string.Empty,
+                _window);
 
-            if (result == MessageBoxResult.Cancel)
+            if (result is null)
                 return false;
-            if (result == MessageBoxResult.Yes)
+            if (result == true)
             {
                 if (string.IsNullOrEmpty(tab.FilePath))
                 {
@@ -320,12 +320,14 @@ public sealed class EditorManager
                 tab.UpdateDirtyState();
             })
             .ContextMenu(
-                new ContextMenu()
-                    .Item("Cut", "Ctrl+X", () => { })
-                    .Item("Copy", "Ctrl+C", () => { })
-                    .Item("Paste", "Ctrl+V", () => { })
-                    .Separator()
-                    .Item("Select All", "Ctrl+A", () => { })
+                new ContextMenu(
+                    new Menu()
+                        .Item("Cut          Ctrl+X", () => { })
+                        .Item("Copy         Ctrl+C", () => { })
+                        .Item("Paste        Ctrl+V", () => { })
+                        .Separator()
+                        .Item("Select All   Ctrl+A", () => { })
+                )
             );
 
         return textBox;
@@ -359,7 +361,7 @@ public sealed class EditorManager
             Title = "Save File As",
             Filter = FileUtils.GetAllFilesFilter(),
             OverwritePrompt = true,
-            Owner = _windowHandle,
+            Owner = _window.Handle,
         });
 
         if (string.IsNullOrEmpty(path))

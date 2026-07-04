@@ -11,7 +11,7 @@
 - **License:** GNU AGPL-3.0-or-later
 - **Copyright:** © 2026 rkttu
 - **Language:** C# 13 / .NET 10
-- **UI Framework:** Aprillz.MewUI (NuGet: `Aprillz.MewUI`, v0.9+)
+- **UI Framework:** Aprillz.MewUI (NuGet: `Aprillz.MewUI` metapackage, v0.18+)
 - **Target:** NativeAOT single-file executables for Windows and Linux
 
 ---
@@ -58,8 +58,8 @@ MewUI is a **lightweight, code-first .NET GUI framework** designed for NativeAOT
 
 - **No XAML** — UI trees are built with fluent C# markup
 - **Retained layout tree** with Measure/Arrange/Render pipeline (similar to WPF concepts)
-- **Cross-platform:** Win32 (Windows), X11 (Linux), macOS (planned)
-- **Graphics backends:** Direct2D, GDI, OpenGL
+- **Cross-platform:** Win32 (Windows), X11 (Linux), macOS — all implemented (Wayland planned)
+- **Graphics backends:** Direct2D & GDI (Windows), MewVG (OpenGL on Win32/X11, Metal on macOS) — separate NuGet packages
 - **AOT-friendly:** No reflection-based data binding; uses `ObservableValue<T>` and delegates
 - **MIT licensed** (by Aprillz)
 
@@ -84,10 +84,21 @@ MewUI is a **lightweight, code-first .NET GUI framework** designed for NativeAOT
 | `TabControl` | `new TabControl().TabItems(new TabItem().Header("Tab1").Content(...))` |
 | `GroupBox` | `new GroupBox().Header("Group").Content(...)` |
 | `ScrollViewer` | `new ScrollViewer().VerticalScroll(ScrollMode.Auto).Content(...)` |
-| `MenuBar` | `new MenuBar().Menu(new Menu().Item("File", ...))` |
-| `ContextMenu` | `new ContextMenu().Item("Copy", () => ...)` |
+| `MenuBar` | `new MenuBar().Items(new MenuItem("File").Menu(new Menu().Item("New", () => ...)))` |
+| `ContextMenu` | `new ContextMenu(new Menu().Item("Copy", () => ...).Separator().Item("Select All", () => ...))` — built from a `Menu` in 0.18.x |
 | `Image` | `new Image().Source(imageSource).Width(100)` |
 | `Border` | `new Border().BorderThickness(1).CornerRadius(8).Child(...)` |
+| `Expander` | `new Expander().Header("Section").Content(...)` |
+| `NumericUpDown` | `new NumericUpDown().Minimum(0).Maximum(100).BindValue(obs)` |
+| `SplitPanel` | resizable two-pane splitter (use for editor splits / panel resize) |
+
+> **Message boxes (0.18.x):** use the themed managed API —
+> `MessageBox.AskYesNoCancel(msg, PromptIconKind.Question, detail, ownerWindow)`
+> returns `bool?` (Yes = `true`, No = `false`, Cancel = `null`); `MessageBox.Notify(...)`
+> for info dialogs. The owner is a `Window`, not an `IntPtr`.
+>
+> **Docking:** for tool-window docking, prefer the `Aprillz.MewUI.MewDock`
+> extension over a bespoke docking engine.
 
 ### Layout Panels
 
@@ -103,12 +114,22 @@ MewUI is a **lightweight, code-first .NET GUI framework** designed for NativeAOT
 ### Application Lifecycle
 
 ```csharp
-// Set backend based on OS
-Application.DefaultGraphicsBackend = OperatingSystem.IsWindows()
-    ? GraphicsBackend.Direct2D
-    : GraphicsBackend.OpenGL;
+// MewUI 0.18+: explicitly register ONE platform host + ONE graphics backend.
+// Each backend Register() only wires the graphics factory — the platform host
+// is a separate registration. (The old Application.DefaultGraphicsBackend enum
+// was removed.)
+if (OperatingSystem.IsWindows())
+{
+    Win32Platform.Register();      // Aprillz.MewUI.Platform.Win32
+    Direct2DBackend.Register();    // Aprillz.MewUI.Backend.Direct2D
+}
+else
+{
+    X11Platform.Register();        // Aprillz.MewUI.Platform.X11
+    MewVGX11Backend.Register();    // Aprillz.MewUI.Backend.MewVG.X11 (OpenGL)
+}
 
-// Optional: set theme
+// Optional: set theme (must be set before the app starts)
 ThemeManager.Default = ThemeVariant.Dark;
 ThemeManager.DefaultAccent = Accent.Blue;
 
@@ -333,23 +354,24 @@ test(editor): add piece-table insert/delete tests
 
 ### Windows
 
-- Platform host: `Win32PlatformHost`
-- Default backend: `GraphicsBackend.Direct2D`
+- Platform host: `Win32PlatformHost` — `Win32Platform.Register()`
+- Backend: `Direct2DBackend.Register()` (GPU); `GdiBackend` / `MewVGWin32Backend` also available
 - Terminal: Use ConPTY API for pseudo-terminal
 - File dialogs: Use `IFileDialogService` (Win32 native dialogs)
 
 ### Linux
 
-- Platform host: `X11PlatformHost` (experimental)
-- Default backend: `GraphicsBackend.OpenGL`
+- Platform host: `X11PlatformHost` — `X11Platform.Register()`
+- Backend: `MewVGX11Backend.Register()` (MewVG / OpenGL)
 - Terminal: Use `forkpty()` via P/Invoke
 - Dialog dependencies: `zenity` (GNOME) or `kdialog` (KDE)
-- Font rendering: FreeType via OpenGL backend
+- Font rendering: FreeType via MewVG/OpenGL backend
 
-### macOS (Future)
+### macOS
 
-- Not yet supported by MewUI
-- When available, use macOS platform host + OpenGL/Metal backend
+- Platform host: `MacOSPlatformHost` — `MacOSPlatform.Register()`
+- Backend: `MewVGMacOSBackend.Register()` (MewVG / Metal)
+- Now implemented in MewUI 0.18.x (still pre-1.0; test before relying on it)
 
 ---
 
