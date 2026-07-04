@@ -4,5 +4,6 @@
     <Project Path="src/LibraStudio.Shell/LibraStudio.Shell.csproj" />
     <Project Path="src/LibraStudio.Common/LibraStudio.Common.csproj" />
     <Project Path="src/LibraStudio.Editor/LibraStudio.Editor.csproj" />
+    <Project Path="src/LibraStudio.Project/LibraStudio.Project.csproj" />
   </Folder>
 </Solution>
