@@ -8,12 +8,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Aprillz.MewUI" Version="0.10.6" />
+    <PackageReference Include="Aprillz.MewUI" Version="0.18.1" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\LibraStudio.Common\LibraStudio.Common.csproj" />
     <ProjectReference Include="..\LibraStudio.Editor\LibraStudio.Editor.csproj" />
+    <ProjectReference Include="..\LibraStudio.Project\LibraStudio.Project.csproj" />
   </ItemGroup>
 
 </Project>
